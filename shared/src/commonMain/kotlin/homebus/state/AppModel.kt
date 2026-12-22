@@ -188,7 +188,12 @@ class AppModel(
             // Русский ввод сервер подсказок не понимает — точный адрес ищем по кнопке
             if (text.trim().length < 3 || text.any { it in 'а'..'я' || it in 'А'..'Я' }) return@launch
             delay(350)
-            quietly { addresses.suggest(text) }?.let { show(text, merge(it, local)) }
+            quietly { addresses.suggest(text) }?.let { found ->
+                // Город с русским названием важнее такого же из интернета
+                val towns = local.filter { it.kind == PlaceKind.Town }
+                val others = found.filterNot { f -> towns.any { t -> t.detail == f.name && t.pos.metersTo(f.pos) < 5000 } }
+                show(text, merge(towns + others, local))
+            }
         }
     }
 

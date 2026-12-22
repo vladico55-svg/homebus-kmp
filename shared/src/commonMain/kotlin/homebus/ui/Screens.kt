@@ -23,6 +23,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -187,17 +188,21 @@ private fun BoxScope.HomeScreen(s: AppState, m: AppModel?) {
     }
     Column(Modifier.align(Alignment.BottomCenter)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
-            Label(stringResource(Res.string.attribution), App.type.small, color = App.colors.sub)
+            Label(stringResource(Res.string.attribution), App.type.small, Modifier.weight(1f).padding(end = 8.dp), App.colors.sub)
             RoundButton(Res.drawable.ic_locate, stringResource(Res.string.where_am_i)) { m?.recenter() }
         }
+        // Плитки всегда одной высоты — по самой высокой
+        val density = LocalDensity.current
+        var tallest by remember(density.fontScale) { mutableStateOf(0.dp) }
+        val same = Modifier.heightIn(min = tallest).onSizeChanged { with(density) { it.height.toDp() }.let { h -> if (h > tallest) tallest = h } }
         BottomSheet {
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).widthIn(max = 480.dp).align(Alignment.CenterHorizontally),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Tile(Res.drawable.ic_home, stringResource(Res.string.home_tile), answer(s.home, s), App.colors.home, Modifier.weight(1f)) { m?.goHome() }
+                Tile(Res.drawable.ic_home, stringResource(Res.string.home_tile), answer(s.home, s), App.colors.home, Modifier.weight(1f).then(same)) { m?.goHome() }
                 val label = stringResource(Res.string.search)
                 Box(Modifier.size(72.dp).clip(CircleShape).background(App.colors.action.bg).clickable(role = Role.Button) { m?.openSearch() }
                     .semantics { contentDescription = label }, Alignment.Center) { Icon(Res.drawable.ic_search, App.colors.action.on, 34.dp) }
-                Tile(Res.drawable.ic_work, stringResource(Res.string.work_tile), answer(s.work, s), Pair2(App.colors.soft, App.colors.ink), Modifier.weight(1f)) { m?.goWork() }
+                Tile(Res.drawable.ic_work, stringResource(Res.string.work_tile), answer(s.work, s), Pair2(App.colors.soft, App.colors.ink), Modifier.weight(1f).then(same)) { m?.goWork() }
             }
         }
     }
