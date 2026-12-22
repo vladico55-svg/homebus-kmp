@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.HomeBus" parent="android:Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/start</item></style>
+    <color name="start">#EFEFEA</color>
+    <color name="icon_background">#FFCB3D</color>
+</resources>
