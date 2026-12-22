@@ -25,7 +25,11 @@ def nodes():
 def find(text, wait=25):
     end = time.time() + wait
     while time.time() < end:
-        for t, b in nodes():
+        seen = nodes()
+        # Окна самого эмулятора («Pixel Launcher не отвечает») закрываем, это не наша ошибка
+        if any("isn't responding" in t and 'автобус' not in t for t, _ in seen):
+            b = next(b for t, b in seen if t in ('Wait', 'Close app')); adb('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+        for t, b in seen:
             if text.lower() in t.lower(): return b
         time.sleep(1)
     shot('НЕ-НАШЁЛ'); alive()
@@ -39,13 +43,15 @@ def alive():
     if PKG in crash or 'homebus' in crash: print(crash[-4000:]); fail('программа упала')
 def geo(lat, lon): adb('emu', 'geo', 'fix', str(lon), str(lat))
 
+adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
 adb('shell', 'settings', 'put', 'global', 'auto_time_zone', '0')
+time.sleep(25)
 adb('shell', 'service', 'call', 'alarm', '3', 's16', 'Asia/Jerusalem')
 adb('install', '-r', 'androidApp/build/outputs/apk/release/androidApp-release.apk', timeout=180)
 geo(31.8867, 34.8045)
 adb('logcat', '-c')
 adb('shell', 'am', 'start', '-n', f'{PKG}/homebus.android.MainActivity')
-find('Дорога домой', 60); shot('знакомство')
+find('Дорога домой', 120); shot('знакомство')
 tap('Разрешить геолокацию')
 for _ in range(2):
     time.sleep(2)
