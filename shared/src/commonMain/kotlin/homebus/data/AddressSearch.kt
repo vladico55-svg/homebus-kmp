@@ -27,8 +27,8 @@ class AddressSearch(private val http: HttpClient) {
     fun offline(query: String, tt: Timetable?, near: LatLon?): List<Place> {
         val towns = Towns.all.mapNotNull { t ->
             val q = query.trim().lowercase()
-            val hit = q.length >= 2 && (t.name.lowercase().split(' ', '-', ',').any { it.startsWith(q) } || t.name.lowercase().startsWith(q) || t.detail.startsWith(q))
-            if (hit) t to 95 else null
+            val hit = q.length >= 2 && (Towns.english[t.name]?.startsWith(q) == true || t.name.lowercase().split(' ', '-', ',').any { it.startsWith(q) } || t.name.lowercase().startsWith(q) || t.detail.startsWith(q))
+            if (hit) t to 120 else null
         }
         val found = if (tt == null) emptyList() else stopNames(tt).mapNotNull { (e, ids) ->
             val score = NameSearch.match(query, e)
@@ -90,6 +90,12 @@ class AddressSearch(private val http: HttpClient) {
 
 /** Города и важные места: по-русски, без интернета. */
 object Towns {
+    val english = mapOf("Реховот" to "rehovot", "Тель-Авив" to "tel aviv", "Бней-Брак" to "bnei brak", "Рамат-Ган" to "ramat gan", "Ришон-ле-Цион" to "rishon lezion",
+        "Нес-Циона" to "ness ziona", "Бат-Ям" to "bat yam", "Холон" to "holon", "Петах-Тиква" to "petah tikva", "Гиватаим" to "givatayim", "Герцлия" to "herzliya",
+        "Раанана" to "raanana", "Кфар-Саба" to "kfar saba", "Ход-ха-Шарон" to "hod hasharon", "Нетания" to "netanya", "Рамле" to "ramla", "Лод" to "lod", "Явне" to "yavne",
+        "Ашдод" to "ashdod", "Ашкелон" to "ashkelon", "Модиин" to "modiin", "Гедера" to "gedera", "Иерусалим" to "jerusalem", "Беэр-Шева" to "beer sheva", "Хайфа" to "haifa",
+        "Хадера" to "hadera", "Бейт-Шемеш" to "beit shemesh", "Эйлат" to "eilat", "Аэропорт Бен-Гурион, терминал 3" to "ben gurion airport")
+
     private fun t(ru: String, he: String, lat: Double, lon: Double) = Place(ru, he, LatLon(lat, lon), PlaceKind.Town)
     val all = listOf(
         t("Аэропорт Бен-Гурион, терминал 3", "נתב\"ג טרמינל 3", 32.0005, 34.8707),

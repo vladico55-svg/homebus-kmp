@@ -48,3 +48,6 @@ actual fun HomeMap(scene: MapScene, modifier: Modifier) = Canvas(modifier) {
 
 @Composable
 actual fun BackButton(enabled: Boolean, onBack: () -> Unit) {}
+
+@Composable
+actual fun LightStatusIcons(light: Boolean) {}

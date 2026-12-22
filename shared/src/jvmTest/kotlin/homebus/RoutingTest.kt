@@ -113,6 +113,20 @@ class RoutingTest {
         assertTrue(shaped > all * 0.9)
     }
 
+    /** Маршрут всегда целиком в свободном окне карты, при любом повороте. */
+    @Test fun cameraShowsWholeRoute() {
+        val pts = listOf(TestData.bneiBrak, TestData.telAvivCenter, TestData.rehovotHome)
+        for (b in listOf(0.0, 30.0, -45.0)) {
+            val f = homebus.ui.fit(pts, b, 140.0, 600.0)
+            val k = 512 * Math.pow(2.0, f.zoom); val a = Math.toRadians(b)
+            fun merc(p: LatLon) = (p.lon + 180) / 360 to 0.5 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(p.lat) / 2)) / (2 * Math.PI)
+            val (cx, cy) = merc(f.center)
+            val screen = pts.map { p -> val (x, y) = merc(p); val dx = (x - cx) * k; val dy = (y - cy) * k; (dx * Math.cos(a) + dy * Math.sin(a)) to (-dx * Math.sin(a) + dy * Math.cos(a)) }
+            assertTrue(screen.all { Math.abs(it.first) <= 70.01 && Math.abs(it.second) <= 300.01 }, "поворот $b: $screen")
+            assertTrue(screen.any { Math.abs(it.first) > 69 || Math.abs(it.second) > 299 }, "мелко")
+        }
+    }
+
     @Test fun russianNamesFindHebrewStops() {
         val e = { s: String -> NameSearch.Entry(s) }
         assertTrue(NameSearch.match("Бар Кохба", e("ז'בוטינסקי/בר כוכבא")) > 0)

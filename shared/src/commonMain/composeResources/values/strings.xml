@@ -75,7 +75,7 @@
     <string name="retry">Повторить</string>
     <string name="get_on">Садись</string>
     <string name="get_off">Выходи</string>
-    <string name="walk_to_stop">До остановки</string>
+    <string name="walk_to_stop">До остановки %1$s</string>
     <string name="walk_to_end">До места</string>
     <string name="meters">%1$d м</string>
     <string name="km">%1$s км</string>

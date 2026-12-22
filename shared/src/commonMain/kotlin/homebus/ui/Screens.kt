@@ -39,6 +39,7 @@ import homebus.data.Saved
 import homebus.data.near
 import homebus.platform.BackButton
 import homebus.platform.HomeMap
+import homebus.platform.LightStatusIcons
 import homebus.res.*
 import homebus.state.*
 import homebus.state.AppModel.Companion.DAY
@@ -65,6 +66,7 @@ fun HomeBusScreen(s: AppState, m: AppModel?) {
             Screen.Trip -> TripScreen(s, m)
         }
     }
+    LightStatusIcons(App.colors.dark || (s.screen == Screen.Route && s.route?.journey != null))
     BackButton(s.screen in setOf(Screen.Search, Screen.PickOnMap, Screen.Route)) { m?.back() }
 }
 
@@ -183,7 +185,8 @@ private fun BoxScope.HomeScreen(s: AppState, m: AppModel?) {
         }
     }
     Column(Modifier.align(Alignment.BottomCenter)) {
-        Box(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 16.dp), Alignment.CenterEnd) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
+            Label(stringResource(Res.string.attribution), App.type.small, color = App.colors.sub)
             RoundButton(Res.drawable.ic_locate, stringResource(Res.string.where_am_i)) { m?.recenter() }
         }
         BottomSheet {
@@ -384,6 +387,7 @@ private fun BoxScope.RouteScreen(s: AppState, m: AppModel?) {
         }
         return
     }
+    Box(Modifier.fillMaxWidth().background(c.head).windowInsetsTopHeight(WindowInsets.statusBars))
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.width(panelWidth()).fillMaxHeight().floating(RoundedCornerShape(0.dp)).blocksMap()) {
             LeaveHeader(j, s)
@@ -469,18 +473,18 @@ private fun BoxScope.StepSheet(leg: Leg, m: AppModel?) {
             }
             when (leg) {
                 is Leg.Ride -> {
-                    StopLine(stringResource(Res.string.get_on), leg.board)
-                    StopLine(stringResource(Res.string.get_off), leg.alight)
+                    StopLine(stringResource(Res.string.get_on) + ", " + stringResource(Res.string.stop_number, leg.board.code.toString()), leg.board)
+                    StopLine(stringResource(Res.string.get_off) + ", " + stringResource(Res.string.stop_number, leg.alight.code.toString()), leg.alight)
                     val n = stringResource(stopsWord(leg.stopsToRide), leg.stopsToRide)
                     Label("$n, ${duration(leg.seconds)}", App.type.body, Modifier.fillMaxWidth(), c.sub, TextAlign.Center)
                     if (leg.mode == Mode.Train) Label(stringResource(Res.string.platform_hint), App.type.note, Modifier.fillMaxWidth(), c.sub, TextAlign.Center)
                 }
                 is Leg.Walk -> {
-                    leg.toStop?.let { StopLine(stringResource(Res.string.walk_to_stop), it, time = false) }
+                    leg.toStop?.let { StopLine(stringResource(Res.string.walk_to_stop, it.code.toString()), it, time = false) }
                     Label("${distance(leg.meters)}, ${duration(leg.seconds)}", App.type.body, Modifier.fillMaxWidth(), if (leg.toStop == null) c.ink else c.sub, TextAlign.Center)
                 }
                 is Leg.Transfer -> {
-                    StopLine(stringResource(Res.string.get_on), leg.to)
+                    StopLine(stringResource(Res.string.get_on) + ", " + stringResource(Res.string.stop_number, leg.to.code.toString()), leg.to)
                     Label(if (leg.meters < 40) stringResource(Res.string.transfer_same, duration(leg.seconds)) else stringResource(Res.string.transfer_walk, distance(leg.meters)),
                         App.type.body, Modifier.fillMaxWidth(), c.sub, TextAlign.Center)
                 }
@@ -493,7 +497,7 @@ private fun BoxScope.StepSheet(leg: Leg, m: AppModel?) {
 private fun StopLine(label: String, stop: StopPoint, time: Boolean = true) =
     Row(Modifier.fillMaxWidth().background(App.colors.soft, RoundedCornerShape(Size.chip)).padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Label("$label, ${stringResource(Res.string.stop_number, stop.code.toString())}", App.type.note, color = App.colors.sub)
+            Label(label, App.type.note, color = App.colors.sub)
             Label(stop.name, App.type.strong)
         }
         if (time) Label(clock(stop.time), App.type.button)

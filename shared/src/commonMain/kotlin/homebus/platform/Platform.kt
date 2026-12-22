@@ -43,3 +43,7 @@ expect fun HomeMap(scene: MapScene, modifier: Modifier)
 
 @Composable
 expect fun BackButton(enabled: Boolean, onBack: () -> Unit)
+
+/** Светлые часы и значки телефона — когда под ними тёмное. */
+@Composable
+expect fun LightStatusIcons(light: Boolean)

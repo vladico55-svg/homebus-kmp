@@ -17,15 +17,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
 import homebus.core.LatLon
 import homebus.ui.Frame
 import homebus.ui.MapScene
 import homebus.ui.MarkKind
+import homebus.ui.fit
+import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
-import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -58,7 +61,7 @@ actual fun HomeMap(scene: MapScene, modifier: Modifier) {
     var style by remember { mutableStateOf<Style?>(null) }
     DisposableEffect(view) {
         view.getMapAsync { m ->
-            m.uiSettings.apply { isCompassEnabled = false; isLogoEnabled = false; isAttributionEnabled = true; attributionGravity = android.view.Gravity.TOP or android.view.Gravity.END; setAttributionMargins(0, (56 * density.density).toInt(), (12 * density.density).toInt(), 0); isTiltGesturesEnabled = false }
+            m.uiSettings.apply { isCompassEnabled = false; isLogoEnabled = false; isAttributionEnabled = false; isTiltGesturesEnabled = false }
             m.setMinZoomPreference(7.0)
             (current.frame as? Frame.Center)?.let { m.cameraPosition = CameraPosition.Builder().target(it.pos.geo()).zoom(it.zoom).build() }
             m.addOnCameraIdleListener { m.cameraPosition.target?.let { current.onMoved(LatLon(it.latitude, it.longitude)) } }
@@ -103,20 +106,16 @@ actual fun HomeMap(scene: MapScene, modifier: Modifier) {
     }
     LaunchedEffect(map, scene.frame.id) {
         val m = map ?: return@LaunchedEffect
-        val pad = with(density) { intArrayOf(scene.left.roundToPx(), scene.top.roundToPx(), scene.right.roundToPx(), scene.bottom.roundToPx()) }
-        val position = when (val f = scene.frame) {
-            is Frame.Center -> CameraPosition.Builder().target(f.pos.geo()).zoom(f.zoom).bearing(f.bearing).tilt(0.0)
-                .padding(pad[0].toDouble(), pad[1].toDouble(), pad[2].toDouble(), pad[3].toDouble()).build()
-            is Frame.Fit -> {
-                val points = f.points.distinct()
-                if (points.size < 2) CameraPosition.Builder().target(points.first().geo()).zoom(17.0).build()
-                else m.getCameraForLatLngBounds(LatLngBounds.Builder().includes(points.map { it.geo() }).build(), pad, f.bearing, 0.0)
-                    ?.let { if (it.zoom > 17.5) CameraPosition.Builder(it).zoom(17.5).build() else it }
-            }
-        } ?: return@LaunchedEffect
-        // Сбрасываем старые отступы: у Fit они уже учтены в центре
-        val update = if (scene.frame is Frame.Fit) CameraPosition.Builder(position).padding(0.0, 0.0, 0.0, 0.0).build() else position
-        m.animateCamera(CameraUpdateFactory.newCameraPosition(update), 600)
+        // Ждём, пока карта получит размер: без него не посчитать масштаб
+        while (view.width == 0) delay(16)
+        val (l, t, r, b) = with(density) { listOf(scene.left, scene.top, scene.right, scene.bottom).map { it.toPx().toDouble() } }
+        val camera = CameraPosition.Builder().tilt(0.0).padding(l, t, r, b)
+        when (val f = scene.frame) {
+            is Frame.Center -> camera.target(f.pos.geo()).zoom(f.zoom).bearing(f.bearing)
+            is Frame.Fit -> fit(f.points, f.bearing, (view.width - l - r) / density.density, (view.height - t - b) / density.density)
+                .let { camera.target(it.center.geo()).zoom(it.zoom).bearing(f.bearing) }
+        }
+        m.animateCamera(CameraUpdateFactory.newCameraPosition(camera.build()), 600)
     }
 }
 
@@ -146,3 +145,12 @@ private fun arrowMark(d: Float) = draw(40, d) { c ->
 
 @Composable
 actual fun BackButton(enabled: Boolean, onBack: () -> Unit) = BackHandler(enabled, onBack)
+
+@Composable
+actual fun LightStatusIcons(light: Boolean) {
+    val view = LocalView.current
+    LaunchedEffect(light) {
+        val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !light
+    }
+}
