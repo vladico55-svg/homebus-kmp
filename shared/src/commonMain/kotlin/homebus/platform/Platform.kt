@@ -34,6 +34,8 @@ interface Platform {
     val canListen: Boolean
     fun listen(onText: (String) -> Unit)
     fun buzz(kind: Buzz)
+    /** Распаковка brotli: в Android и iPhone она своя. */
+    fun unbrotli(bytes: ByteArray): ByteArray
     fun showTrip(notice: TripNotice)
     fun endTrip()
 }

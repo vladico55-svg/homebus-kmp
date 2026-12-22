@@ -72,7 +72,13 @@ find('Домой'); time.sleep(12); shot('главный'); alive()
 for i in range(6): geo(32.0935, 34.8245); time.sleep(1)
 tap('Где я'); time.sleep(8); shot('главный-далеко')
 tap('Домой')
-find('В путь', 90); time.sleep(6); shot('маршрут'); alive()
+find('В путь', 90); time.sleep(25); shot('маршрут'); alive()
+LIVE = ('Вовремя', 'На старте', '+', '−')
+print('Живые автобусы на экране:', [t for t, _ in nodes() if t == LIVE[0] or t == LIVE[1] or (t[:1] in LIVE[2:] and 'мин' in t)])
+for t, b in nodes():
+    if t.startswith(('Автобус', 'Трамвай')):
+        adb('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(4); shot('живой-автобус'); alive()
+        adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(1); break
 tap('Следующий вариант'); time.sleep(3); shot('другой-вариант')
 tap('Пешком'); time.sleep(3); shot('шаг'); adb('shell', 'input', 'keyevent', 'BACK'); time.sleep(1)
 tap('В путь'); time.sleep(6); shot('в-пути'); alive()

@@ -43,7 +43,14 @@ class ScreenshotTest {
         val rideAt = j.legs.indexOfFirst { it is Leg.Ride }; val ride = j.legs[rideAt] as Leg.Ride
         val q = SearchState("Бар Кохба", results = listOf(Place("בר כוכבא/הרצל", "32044", work.pos, PlaceKind.Stop), Place("ז'בוטינסקי/בר כוכבא", "21402", home.pos, PlaceKind.Stop)))
         fun trip(s: TripState, here: LatLon, missed: Boolean = false) = base.copy(screen = Screen.Trip, here = here, trip = TripView(j, s, home, missed))
+        // Живые автобусы: первый едет к посадке и опаздывает, второй ещё на начальной
+        fun coming(r: Leg.Ride, back: Int, delay: Int, departed: Boolean = true) = r.run to LiveRide((r.before + r.stops).let { it[(r.before.size - back).coerceAtLeast(0)] }.pos, 0f, delay, now - 30, back, departed)
+        val live = mapOf(coming(j.rides.first(), 3, 260), coming(j.rides.last(), 99, 0, false))
         return linkedMapOf(
+            "6-live-route" to route.copy(live = live),
+            "6-live-step" to route.copy(route = route.route!!.copy(leg = rideAt), live = live),
+            "6-live-wait" to trip(TripState(0, Phase.Wait, secondsLeft = 320), ride.board.pos).copy(live = live),
+            "6-live-risk" to trip(TripState(rideAt, Phase.Ride, 3, 600), ride.stops[(ride.stops.size - 4).coerceAtLeast(0)].pos).copy(live = mapOf(coming(ride, 0, 1500))),
             "1-welcome" to base.copy(screen = Screen.Welcome, saved = Saved(), locationAllowed = false),
             "1-welcome-home" to base.copy(screen = Screen.Welcome, saved = Saved()),
             "2-home" to base,

@@ -85,15 +85,25 @@ private fun scene(s: AppState, m: AppModel?): MapScene {
         MapMark(j.destination, MarkKind.Home)
 
     val r = s.route; val j = r?.journey; val t = s.trip
+    val shown = if (s.screen == Screen.Trip) t?.journey else j
+    val trainName = stringResource(Res.string.step_train)
+    // В пути свой автобус уже под человеком: рисуем только те, что ещё впереди
+    val buses = shown?.legs.orEmpty().mapIndexedNotNull { i, l ->
+        val bus = (l as? Leg.Ride)?.let { s.live[it.run] }
+        if (bus == null || l !is Leg.Ride || (s.screen == Screen.Trip && i <= (t?.state?.leg ?: 0)) || (s.screen == Screen.Route && r?.leg != null && r.leg != i)) null
+        else MapBus(bus.pos, bus.bearing, l.mode, if (l.mode == Mode.Train) trainName else l.number, c.of(l.mode))
+    }
     return when {
         s.screen == Screen.PickOnMap -> base.copy(frame = Frame.Center(center, 16.0, id = "pick"), top = 0.dp, bottom = 0.dp)
         s.screen == Screen.Route && j != null -> {
             val leg = r.leg?.let { j.legs.getOrNull(it) }
-            val focus = leg?.line ?: j.legs.flatMap { it.line }
+            // Нажал на автобус, который ещё едет сюда, — видно и его, и остановку
+            val coming = (leg as? Leg.Ride)?.let { s.live[it.run] }?.takeIf { it.stopsAway >= 0 }
+            val focus = if (coming != null) listOf(coming.pos, (leg as Leg.Ride).board.pos) else leg?.line ?: j.legs.flatMap { it.line }
             base.copy(
-                frame = Frame.Fit(focus, leg?.let { gentleTurn(it.line.first(), it.line.last()) } ?: 0.0, "route${j.key}${r.leg}${focus.size}"),
+                frame = Frame.Fit(focus, leg?.let { gentleTurn(it.line.first(), it.line.last()) } ?: 0.0, "route${j.key}${r.leg}${focus.size}${coming?.at ?: ""}"),
                 lines = j.legs.mapIndexed { i, l -> MapLine(l.line, color(l), c.mapHalo, r.leg != null && r.leg != i) },
-                marks = marks(j), left = panelWidth() + 28.dp, top = 72.dp, right = 28.dp, bottom = if (leg == null) 170.dp else 330.dp,
+                marks = marks(j), buses = buses, left = panelWidth() + 28.dp, top = 72.dp, right = 28.dp, bottom = if (leg == null) 170.dp else 330.dp,
             )
         }
         s.screen == Screen.Trip && t != null -> {
@@ -107,14 +117,18 @@ private fun scene(s: AppState, m: AppModel?): MapScene {
             }
             val follow = s.here
             val walking = now is Leg.Walk || now is Leg.Transfer
+            val coming = (t.journey.legs.getOrNull(t.state.leg + 1) as? Leg.Ride)?.let { it to s.live[it.run] }
+                ?.takeIf { (n, b) -> t.state.phase == Phase.Wait && b != null && b.stopsAway >= 0 && b.pos.metersTo(n.board.pos) in 150.0..8000.0 }
             val frame = when {
+                // Ждём на остановке: в кадре и она, и подъезжающий автобус
+                coming != null -> Frame.Fit(listOf(coming.second!!.pos, coming.first.board.pos), 0.0, "bus${t.state.leg}${s.recenter}-${coming.second!!.at}")
                 follow != null && walking -> Frame.Center(follow, 17.3, s.course?.toDouble() ?: 0.0,
                     id = "walk${s.recenter}-${(follow.lat * 8000).toInt()}-${(follow.lon * 8000).toInt()}-${((s.course ?: 0f) / 20).toInt()}")
                 now is Leg.Ride && follow != null -> Frame.Fit(remainingLine(now.line, follow).ifEmpty { now.line }, 0.0, "ride${t.state.leg}${s.recenter}-${t.state.stopsLeft}")
                 now != null -> Frame.Fit(now.line, 0.0, "leg${t.state.leg}${s.recenter}")
                 else -> Frame.Center(t.to.pos, 16.5, id = "end")
             }
-            base.copy(frame = frame, lines = lines, marks = marks(t.journey).drop(0), left = 40.dp, right = 40.dp, top = 300.dp, bottom = 260.dp)
+            base.copy(frame = frame, lines = lines, marks = marks(t.journey), buses = buses, left = 40.dp, right = 40.dp, top = 300.dp, bottom = 260.dp)
         }
         else -> base
     }
@@ -406,9 +420,10 @@ private fun BoxScope.RouteScreen(s: AppState, m: AppModel?) {
                 val scroll = rememberScrollState()
                 Column(Modifier.fillMaxWidth().verticalScroll(scroll)) {
                     j.legs.forEachIndexed { i, l ->
-                        StepBar(l.look(), minutes(l.seconds).coerceAtLeast(1).toString(), stringResource(Res.string.min), each, r.leg == i) { m?.showLeg(i) }
+                        StepBar(l.look(), minutes(l.seconds).coerceAtLeast(1).toString(), stringResource(Res.string.min), each, r.leg == i,
+                            (l as? Leg.Ride)?.let { s.live[it.run] }?.let { lateness(it, short = true) }) { m?.showLeg(i) }
                     }
-                    StepBar(finish(r.to, s.saved, c), clock(j.arrive), null, each)
+                    StepBar(finish(r.to, s.saved, c), clock(j.arrive(s.live)), null, each)
                 }
             }
             Column(Modifier.navigationBarsPadding().padding(12.dp), Arrangement.spacedBy(12.dp)) {
@@ -428,7 +443,7 @@ private fun BoxScope.RouteScreen(s: AppState, m: AppModel?) {
     val leg = r.leg?.let { j.legs.getOrNull(it) }
     if (leg == null) Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(12.dp)) {
         RoundButton(Res.drawable.ic_close, stringResource(Res.string.close_route)) { m?.closeRoute() }
-    } else StepSheet(leg, m)
+    } else StepSheet(leg, s, m)
 }
 
 @Composable
@@ -456,12 +471,13 @@ private fun optionName(r: RouteState, j: Journey): String? = when {
 @Composable
 private fun LeaveHeader(j: Journey, s: AppState) {
     val c = App.colors
-    val left = AppModel.until(j, j.leave, s)
+    val leave = j.leave(s.live)
+    val left = AppModel.until(j, leave, s)
     val (small, big) = when {
         left < 60 -> stringResource(Res.string.go_out_now) to stringResource(Res.string.now_big)
         left < 3600 -> stringResource(Res.string.go_out_in) to stringResource(Res.string.minutes_short, minutesLeft(left))
-        j.date != s.date && left > 4 * 3600 -> stringResource(Res.string.tomorrow_prefix, stringResource(Res.string.go_out_at).lowercase()) to clock(j.leave)
-        else -> stringResource(Res.string.go_out_at) to clock(j.leave)
+        j.date != s.date && left > 4 * 3600 -> stringResource(Res.string.tomorrow_prefix, stringResource(Res.string.go_out_at).lowercase()) to clock(leave)
+        else -> stringResource(Res.string.go_out_at) to clock(leave)
     }
     Column(Modifier.fillMaxWidth().background(c.head).statusBarsPadding().padding(horizontal = 8.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Label(small, App.type.body, color = c.headSub, align = TextAlign.Center)
@@ -471,7 +487,7 @@ private fun LeaveHeader(j: Journey, s: AppState) {
 
 /** Подробности шага: где сесть и где выйти, названия как на табличке. */
 @Composable
-private fun BoxScope.StepSheet(leg: Leg, m: AppModel?) {
+private fun BoxScope.StepSheet(leg: Leg, s: AppState, m: AppModel?) {
     val look = leg.look(); val c = App.colors
     BottomSheet(Modifier.align(Alignment.BottomCenter)) {
         Column(Modifier.navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(12.dp)) {
@@ -482,6 +498,7 @@ private fun BoxScope.StepSheet(leg: Leg, m: AppModel?) {
             }
             when (leg) {
                 is Leg.Ride -> {
+                    s.live[leg.run]?.let { LiveCard(it, look.colors, s.now) }
                     StopLine(stringResource(Res.string.get_on) + ", " + stringResource(Res.string.stop_number, leg.board.code.toString()), leg.board)
                     StopLine(stringResource(Res.string.get_off) + ", " + stringResource(Res.string.stop_number, leg.alight.code.toString()), leg.alight)
                     val n = stringResource(stopsWord(leg.stopsToRide), leg.stopsToRide)
@@ -500,6 +517,35 @@ private fun BoxScope.StepSheet(leg: Leg, m: AppModel?) {
             }
         }
     }
+}
+
+/** «Вовремя», «+4 мин»: одними словами во всей программе. */
+@Composable
+private fun lateness(b: LiveRide, short: Boolean): String {
+    val m = b.delay / 60
+    return when {
+        !b.departed && m < 2 -> stringResource(if (short) Res.string.live_waiting_short else Res.string.live_waiting)
+        m in -1..1 -> stringResource(Res.string.live_on_time)
+        m > 0 -> stringResource(if (short) Res.string.live_late_short else Res.string.live_late, m)
+        else -> stringResource(if (short) Res.string.live_early_short else Res.string.live_early, -m)
+    }
+}
+
+/** Где автобус прямо сейчас и насколько свежи данные. */
+@Composable
+private fun LiveCard(b: LiveRide, colors: Pair2, now: Int) =
+    Column(Modifier.fillMaxWidth().background(colors.bg, RoundedCornerShape(Size.chip)).padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
+        if (b.departed && b.stopsAway >= 0) Label(
+            if (b.stopsAway == 0) stringResource(Res.string.live_arriving) else stringResource(Res.string.live_away, stringResource(stopsWord(b.stopsAway), b.stopsAway)),
+            App.type.strong, color = colors.on, align = TextAlign.Center)
+        LiveNote(lateness(b, short = false), colors.on)
+        Label(freshness(b, now), App.type.small, color = colors.on, align = TextAlign.Center)
+    }
+
+@Composable
+private fun freshness(b: LiveRide, now: Int): String {
+    val age = (now - b.at % DAY + DAY) % DAY
+    return if (age < 90 || age > DAY / 2) stringResource(Res.string.live_fresh) else stringResource(Res.string.live_age, age / 60)
 }
 
 @Composable
@@ -524,6 +570,9 @@ private fun BoxScope.TripScreen(s: AppState, m: AppModel?) {
     val nextRide = next as? Leg.Ride
     val colors = when { st.phase == Phase.Arrived -> c.home; ride != null -> c.of(ride.mode); st.phase == Phase.Wait && nextRide != null -> c.of(nextRide.mode); else -> c.walk }
 
+    // Предупреждаем о пересадке заранее, пока ещё можно выбрать другой путь
+    val broken = t.journey.brokenTransfer(s.live, st.leg) != null
+    val warned = t.missed || broken
     Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp).widthIn(max = 520.dp), Arrangement.spacedBy(8.dp)) {
         Column(Modifier.fillMaxWidth().floating(RoundedCornerShape(Size.sheet), colors.bg).padding(horizontal = 16.dp, vertical = 16.dp),
             Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
@@ -545,6 +594,9 @@ private fun BoxScope.TripScreen(s: AppState, m: AppModel?) {
                 nextRide != null && st.phase == Phase.Wait -> {
                     if (st.secondsLeft < 60) small(stringResource(Res.string.bus_now, nextRide.title())).also { big(clock(nextRide.start)) }
                     else { small(stringResource(Res.string.bus_in, nextRide.title())); big(stringResource(minutesWord(minutesLeft(st.secondsLeft)), minutesLeft(st.secondsLeft))) }
+                    s.live[nextRide.run]?.let { b ->
+                        LiveNote((if (b.departed && b.stopsAway > 0) stringResource(Res.string.live_away, stringResource(stopsWord(b.stopsAway), b.stopsAway)) + ", " else "") + lateness(b, short = false).replaceFirstChar { it.lowercase() }, colors.on)
+                    } ?: Label(stringResource(Res.string.live_none), App.type.small, color = colors.on)
                     stop(nextRide.board)
                 }
                 nextRide != null -> {
@@ -554,13 +606,14 @@ private fun BoxScope.TripScreen(s: AppState, m: AppModel?) {
                 else -> { small(stringResource(Res.string.walk_home)); big(distance(st.metersLeft)); Label(t.to.name, App.type.title, color = colors.on, align = TextAlign.Center) }
             }
         }
-        if (t.missed && st.phase != Phase.Arrived) Column(Modifier.fillMaxWidth().floating(RoundedCornerShape(Size.sheet)).padding(16.dp), Arrangement.spacedBy(8.dp)) {
-            Label(stringResource(Res.string.missed_text), App.type.body, Modifier.fillMaxWidth(), align = TextAlign.Center)
+        if (warned && st.phase != Phase.Arrived) Column(Modifier.fillMaxWidth().floating(RoundedCornerShape(Size.sheet)).padding(16.dp), Arrangement.spacedBy(8.dp)) {
+            Label(stringResource(if (t.missed) Res.string.missed_text else Res.string.transfer_risk), App.type.body, Modifier.fillMaxWidth(), align = TextAlign.Center)
             MainButton(stringResource(Res.string.replan)) { m?.replan() }
         }
     }
     Column(Modifier.align(Alignment.BottomCenter)) {
-        if (st.phase != Phase.Arrived) Box(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 16.dp), Alignment.CenterEnd) {
+        // Когда вверху предупреждение, места мало: главное — кнопка «Найти другой путь»
+        if (st.phase != Phase.Arrived && !warned) Box(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 16.dp), Alignment.CenterEnd) {
             RoundButton(Res.drawable.ic_locate, stringResource(Res.string.where_am_i)) { m?.recenter() }
         }
         BottomSheet {
@@ -570,7 +623,7 @@ private fun BoxScope.TripScreen(s: AppState, m: AppModel?) {
                 Row(Modifier.fillMaxWidth()) {
                     val atHome = s.saved.home?.near(t.to) == true
                     Fact(stringResource(Res.string.then), next?.look()?.title ?: stringResource(if (atHome) Res.string.home_place else Res.string.on_place), Modifier.weight(1f))
-                    Fact(stringResource(if (atHome) Res.string.home_at else Res.string.there_at), clock(t.journey.arrive), Modifier.weight(1f))
+                    Fact(stringResource(if (atHome) Res.string.home_at else Res.string.there_at), clock(t.journey.arrive(s.live)), Modifier.weight(1f))
                 }
                 QuietButton(stringResource(Res.string.end_trip), Modifier.fillMaxWidth(), c.danger) { m?.endTrip() }
             }

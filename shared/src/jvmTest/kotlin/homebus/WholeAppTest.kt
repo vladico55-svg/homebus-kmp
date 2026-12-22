@@ -38,6 +38,7 @@ class WholeAppTest {
         override fun listen(onText: (String) -> Unit) {}
         val buzzes = mutableListOf<Buzz>(); val notices = mutableListOf<String>(); var ended = 0
         override fun buzz(kind: Buzz) { buzzes += kind }
+        override fun unbrotli(bytes: ByteArray) = org.brotli.dec.BrotliInputStream(bytes.inputStream()).use { it.readBytes() }
         override fun showTrip(notice: TripNotice) { "${notice.title} / ${notice.text}".let { if (notices.lastOrNull() != it) notices += it } }
         override fun endTrip() { ended++ }
     }
@@ -95,6 +96,20 @@ class WholeAppTest {
         val first = r.options.minBy { it.leave }
         now = now.copy(seconds = first.leave + 120)
         until("поздний вариант убран") { s -> s.route!!.options.none { it.key == first.key } && s.route!!.options.size >= 3 }
+
+        // Живой автобус: опаздывает на 4 минуты — выход сдвигается, вариант не пропадает
+        val firstRide = m.state.value.route!!.journey!!.rides.first()
+        val run = firstRide.before + firstRide.stops
+        act { vehicles = { lines ->
+            val at = run.zipWithNext().firstOrNull { (a, b) -> now.seconds - 240 in a.time..b.time }?.first ?: run.first()
+            if (firstRide.run.line in lines) listOf(Vehicle(firstRide.run.line, now.date, firstRide.run.start, at.pos, 0f, now.date, now.seconds)) else emptyList()
+        } }
+        withContext(ui) { m.refreshLive() }
+        assertTrue(firstRide.run in m.state.value.live, "живые данные дошли до маршрута")
+        act { vehicles = { emptyList() } }; now = now.copy(seconds = now.seconds + 400); act { testTick() }
+        withContext(ui) { m.refreshLive() }
+        assertTrue(m.state.value.live.isEmpty(), "старые данные убраны, а не показаны как свежие")
+        now = now.copy(seconds = now.seconds - 400); act { testTick() }
 
         // Едем: идём по линии маршрута вместе с расписанием
         act { startTrip() }

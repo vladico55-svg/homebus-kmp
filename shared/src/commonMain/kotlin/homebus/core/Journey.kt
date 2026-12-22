@@ -19,6 +19,9 @@ sealed interface Leg {
     data class Ride(
         val mode: Mode, val number: String, val headsign: String, val stops: List<StopPoint>,
         override val line: List<LatLon>,
+        val run: RunId = RunId(0, stops.first().time),
+        /** Остановки рейса до посадки: по ним видно, где автобус сейчас. */
+        val before: List<StopPoint> = emptyList(),
     ) : Leg {
         override val start get() = stops.first().time
         override val end get() = stops.last().time

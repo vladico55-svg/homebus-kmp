@@ -73,7 +73,7 @@ actual fun HomeMap(scene: MapScene, modifier: Modifier) {
 
     LaunchedEffect(map, scene.dark) {
         map?.setStyle(Style.Builder().fromUri("asset://map/${if (scene.dark) "dark" else "light"}.json")) { s ->
-            s.addSource(GeoJsonSource(LINES)); s.addSource(GeoJsonSource(MARKS)); s.addSource(GeoJsonSource(HERE))
+            s.addSource(GeoJsonSource(LINES)); s.addSource(GeoJsonSource(MARKS)); s.addSource(GeoJsonSource(HERE)); s.addSource(GeoJsonSource(BUSES))
             val width = arrayOf(lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND), lineOpacity(get("opacity")))
             s.addLayer(LineLayer("route-halo", LINES).withProperties(*width, lineColor(get("halo")), lineWidth(11f)))
             s.addLayer(LineLayer("route", LINES).withProperties(*width, lineColor(get("color")), lineWidth(7f)))
@@ -83,6 +83,7 @@ actual fun HomeMap(scene: MapScene, modifier: Modifier) {
             s.addLayer(CircleLayer("here-area", HERE).withProperties(circleRadius(24f), circleColor("#1779C9"), circleOpacity(.2f)))
             s.addLayer(SymbolLayer("here", HERE).withProperties(iconImage(get("icon")), iconRotate(get("course")),
                 iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), iconAllowOverlap(true), iconIgnorePlacement(true)))
+            s.addLayer(SymbolLayer("buses", BUSES).withProperties(iconImage(get("icon")), iconAllowOverlap(true), iconIgnorePlacement(true)))
             s.addImage("dot", dotMark(density.density))
             style = s
         }
@@ -104,6 +105,14 @@ actual fun HomeMap(scene: MapScene, modifier: Modifier) {
             Feature.fromGeometry(p.point()).apply { addStringProperty("icon", if (scene.course != null) "arrow" else "dot"); addNumberProperty("course", scene.course ?: 0f) }
         })))
     }
+    LaunchedEffect(style, scene.buses) {
+        val s = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
+        s.getSourceAs<GeoJsonSource>(BUSES)?.setGeoJson(FeatureCollection.fromFeatures(scene.buses.map { b ->
+            val id = "bus-${b.label}-${b.mode}"
+            if (s.getImage(id) == null) s.addImage(id, busMark(density.density, b.label, b.colors.bg.toArgb(), b.colors.on.toArgb()))
+            Feature.fromGeometry(b.pos.point()).apply { addStringProperty("icon", id) }
+        }))
+    }
     LaunchedEffect(map, scene.frame.id) {
         val m = map ?: return@LaunchedEffect
         // Ждём, пока карта получит размер: без него не посчитать масштаб
@@ -122,6 +131,7 @@ actual fun HomeMap(scene: MapScene, modifier: Modifier) {
 private const val LINES = "homebus-lines"
 private const val MARKS = "homebus-marks"
 private const val HERE = "homebus-here"
+private const val BUSES = "homebus-buses"
 
 private fun hex(c: Int) = "#%06X".format(c and 0xFFFFFF)
 private fun paint(c: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c }
@@ -134,6 +144,19 @@ private fun homeMark(d: Float) = draw(46, d) { c ->
     drawCircle(c, c, 22f, paint(-1)); drawCircle(c, c, 19f, paint(0xFFFFCB3D.toInt()))
     val p = android.graphics.Path().apply { moveTo(c, 12f); lineTo(33f, 20.5f); lineTo(33f, 33f); lineTo(26f, 33f); lineTo(26f, 26f); lineTo(20f, 26f); lineTo(20f, 33f); lineTo(13f, 33f); lineTo(13f, 20.5f); close() }
     drawPath(p, paint(0xFF2A1F00.toInt()))
+}
+/** Живой автобус: плашка с номером в цвет шага, точка внизу — его место. */
+private fun busMark(d: Float, label: String, bg: Int, on: Int): Bitmap {
+    val text = paint(on).apply { textSize = 16f; typeface = android.graphics.Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+    val w = text.measureText(label) + 24f; val h = 32f
+    return Bitmap.createBitmap(((w + 4) * d).toInt(), ((h + 4) * d).toInt(), Bitmap.Config.ARGB_8888).also {
+        Canvas(it).apply {
+            scale(d, d)
+            drawRoundRect(0f, 0f, w + 4, h + 4, 18f, 18f, paint(0xFF14213A.toInt()))
+            drawRoundRect(2f, 2f, w + 2, h + 2, 16f, 16f, paint(bg))
+            drawText(label, (w + 4) / 2, 23.5f, text)
+        }
+    }
 }
 private fun dotMark(d: Float) = draw(28, d) { c -> drawCircle(c, c, 13f, paint(-1)); drawCircle(c, c, 9f, paint(0xFF1779C9.toInt())) }
 private fun arrowMark(d: Float) = draw(40, d) { c ->

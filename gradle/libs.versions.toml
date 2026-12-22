@@ -25,6 +25,7 @@ serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-jso
 datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "datetime" }
 ktor-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
+brotli = { module = "org.brotli:dec", version = "0.1.2" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 maplibre-android = { module = "org.maplibre.gl:android-sdk", version.ref = "maplibre" }

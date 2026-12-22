@@ -145,18 +145,29 @@ fun Leg.look(): StepLook = when (this) {
 
 /** Полоса шага: значок, название, число. Все одной высоты, на одних осях. */
 @Composable
-fun StepBar(look: StepLook, value: String, unit: String?, height: Dp, selected: Boolean = false, onClick: (() -> Unit)? = null) =
+fun StepBar(look: StepLook, value: String, unit: String?, height: Dp, selected: Boolean = false, live: String? = null, onClick: (() -> Unit)? = null) =
     Row(Modifier.fillMaxWidth().heightIn(min = height).padding(top = 2.dp).background(look.colors.bg)
         .then(if (selected) Modifier.border(3.dp, look.colors.on) else Modifier)
         .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
         .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Icon(look.icon, look.colors.on, 30.dp)
-        FitLabel(look.title, App.type.strong, Modifier.weight(1f), look.colors.on)
+        Column(Modifier.weight(1f)) {
+            FitLabel(look.title, App.type.strong, Modifier.fillMaxWidth(), look.colors.on)
+            if (live != null) LiveNote(live, look.colors.on)
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Label(value, App.type.button, color = look.colors.on)
             if (unit != null) Label(unit, App.type.small, color = look.colors.on)
         }
+    }
+
+/** Кружок с ореолом и слова: данные идут с самого автобуса, а не из расписания. */
+@Composable
+fun LiveNote(text: String, color: Color, modifier: Modifier = Modifier) =
+    Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+        Box(Modifier.size(12.dp).background(color.copy(alpha = .3f), CircleShape), Alignment.Center) { Box(Modifier.size(6.dp).background(color, CircleShape)) }
+        Label(text, App.type.small, color = color)
     }
 
 /** Края прокручиваемого списка плавно тают: видно, что там есть ещё. */

@@ -36,11 +36,13 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.ktor.okhttp)
+            implementation(libs.brotli)
             implementation(libs.activity.compose)
             implementation(libs.maplibre.android)
         }
         jvmMain.dependencies {
             implementation(libs.ktor.okhttp)
+            implementation(libs.brotli)
             implementation(compose.desktop.currentOs)
         }
         jvmTest.dependencies { implementation(compose.desktop.uiTestJUnit4) }
@@ -59,5 +61,5 @@ compose.resources {
 tasks.withType<Test>().configureEach {
     maxHeapSize = "1500m"
     testLogging { showStandardStreams = true }
-    System.getenv("HOMEBUS_DATA")?.let { environment("HOMEBUS_DATA", it) }
+    listOf("HOMEBUS_DATA", "HOMEBUS_LIVE").forEach { k -> System.getenv(k)?.let { environment(k, it) } }
 }

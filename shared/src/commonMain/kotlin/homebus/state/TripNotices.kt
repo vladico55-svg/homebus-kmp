@@ -19,11 +19,11 @@ class TripNotices {
         Mode.Tram -> getString(Res.string.step_tram, r.number)
     }
 
-    suspend fun of(view: TripView, now: Int, urgent: Boolean): TripNotice {
+    suspend fun of(view: TripView, now: Int, urgent: Boolean, live: Live = emptyMap()): TripNotice {
         val j = view.journey; val s = view.state
         val leg = j.legs.getOrNull(s.leg)
         val next = j.legs.drop(s.leg + 1).firstOrNull { it is Leg.Ride } as? Leg.Ride
-        val finish = getString(Res.string.there_at) + " " + clock(j.arrive)
+        val finish = getString(Res.string.there_at) + " " + clock(j.arrive(live))
         val (title, text) = when {
             view.missed -> getString(Res.string.missed_text) to getString(Res.string.replan)
             leg is Leg.Ride && s.stopsLeft == 0 -> getString(Res.string.exit_now) to leg.alight.name

@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import homebus.core.LatLon
+import homebus.core.Mode
 import kotlin.math.PI
 import kotlin.math.atan
 import kotlin.math.cos
@@ -22,12 +23,15 @@ data class MapScene(
     val marks: List<MapMark> = emptyList(),
     val here: LatLon? = null,
     val course: Float? = null,
+    /** Автобусы и поезда в реальном времени. */
+    val buses: List<MapBus> = emptyList(),
     /** Место, занятое панелями: маршрут должен попасть в свободную часть. */
     val left: Dp = 0.dp, val top: Dp = 0.dp, val right: Dp = 0.dp, val bottom: Dp = 0.dp,
     val onMoved: (LatLon) -> Unit = {},
 )
 
 data class MapLine(val points: List<LatLon>, val color: Color, val halo: Color, val faded: Boolean = false)
+data class MapBus(val pos: LatLon, val bearing: Float, val mode: Mode, val label: String, val colors: Pair2)
 enum class MarkKind { Home, Stop, Exit }
 data class MapMark(val pos: LatLon, val kind: MarkKind)
 

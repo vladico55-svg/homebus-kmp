@@ -43,6 +43,7 @@ actual fun HomeMap(scene: MapScene, modifier: Modifier) = Canvas(modifier) {
         drawCircle(if (m.kind == MarkKind.Home) Color(0xFFFFCB3D) else Color.White, r, at(m.pos))
         drawCircle(Color(0xFF14213A), r, at(m.pos), style = Stroke(3.dp.toPx()))
     }
+    for (b in scene.buses) { drawRoundRect(b.colors.on, at(b.pos) - Offset(19.dp.toPx(), 13.dp.toPx()), androidx.compose.ui.geometry.Size(38.dp.toPx(), 26.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(13.dp.toPx())); drawRoundRect(b.colors.bg, at(b.pos) - Offset(17.dp.toPx(), 11.dp.toPx()), androidx.compose.ui.geometry.Size(34.dp.toPx(), 22.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(11.dp.toPx())) }
     scene.here?.let { drawCircle(Color.White, 12.dp.toPx(), at(it)); drawCircle(Color(0xFF1779C9), 9.dp.toPx(), at(it)) }
 }
 

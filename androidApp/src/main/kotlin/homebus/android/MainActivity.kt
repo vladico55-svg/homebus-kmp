@@ -45,6 +45,9 @@ class MainActivity : ComponentActivity() {
         setContent { HomeBusApp(app.model) }
     }
 
+    override fun onStart() { super.onStart(); (application as HomeBusApplication).model.setVisible(true) }
+    override fun onStop() { (application as HomeBusApplication).model.setVisible(false); super.onStop() }
+
     override fun onDestroy() {
         if (!isChangingConfigurations) (application as HomeBusApplication).platform.run { askPermission = null; askSpeech = null }
         super.onDestroy()

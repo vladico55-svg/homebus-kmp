@@ -2,6 +2,7 @@ package homebus.state
 
 import homebus.core.Journey
 import homebus.core.LatLon
+import homebus.core.Live
 import homebus.core.TripState
 import homebus.core.When
 import homebus.data.Place
@@ -62,6 +63,8 @@ data class AppState(
     val data: Loading = Loading.Idle,
     val search: SearchState = SearchState(),
     val pick: LatLon? = null,
+    /** Где сейчас автобусы и поезда показанных маршрутов. */
+    val live: Live = emptyMap(),
     val route: RouteState? = null,
     val trip: TripView? = null,
     /** Меняется, когда карту нужно вернуть на место. */

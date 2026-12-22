@@ -80,6 +80,8 @@ class AndroidPlatform(private val context: Context) : Platform {
         runCatching { v.vibrate(effect) }
     }
 
+    override fun unbrotli(bytes: ByteArray) = org.brotli.dec.BrotliInputStream(bytes.inputStream()).use { it.readBytes() }
+
     override fun showTrip(notice: TripNotice) = TripService.show(context, notice)
     override fun endTrip() = TripService.stop(context)
 }

@@ -28,9 +28,11 @@ class TripEngine(val journey: Journey) {
     private val told = HashSet<String>()
 
     private var lastHere: LatLon? = null
+    private var live: Live = emptyMap()
 
     /** [fix] — новая точка GPS или null, если просто прошло время. */
-    fun update(now: Int, fix: LatLon?): TripState {
+    fun update(now: Int, fix: LatLon?, live: Live = emptyMap()): TripState {
+        this.live = live
         if (fix != null) { lastFix = now; lastHere = fix }
         val gps = lastFix >= 0 && now - lastFix < GPS_TRUST
         // Между точками считаем, что человек там же: числа не должны прыгать
@@ -64,7 +66,9 @@ class TripEngine(val journey: Journey) {
 
     /** Дойти до остановки, дождаться и заметить, что человек уже поехал. */
     private fun approach(next: Leg.Ride, stop: LatLon, line: List<LatLon>, meters: Int, seconds: Int, now: Int, here: LatLon?, gps: Boolean): TripState? {
-        val untilBus = next.start - now
+        val bus = live[next.run]
+        val due = next.start + (bus?.delay ?: 0)
+        val untilBus = due - now
         val distance = here?.metersTo(stop)
         if (distance != null) {
             if (distance < STOP_RADIUS) { waiting = true; if (atStopSince < 0) atStopSince = now }
@@ -76,7 +80,10 @@ class TripEngine(val journey: Journey) {
             if (untilBus <= 0) return null
             if (untilBus < seconds / 4 || meters < 30) waiting = true
         }
-        if (now > next.start + MISSED_AFTER) return TripState(leg, if (waiting) Phase.Wait else Phase.Walk, secondsLeft = untilBus, alert = once("missed$leg", Alert.Missed))
+        // Живые данные видят, что автобус уже проехал остановку, а человек ещё на ней
+        val passed = bus != null && bus.departed && bus.stopsAway < 0 && bus.pos.metersTo(next.board.pos) > 250 && now > next.start - 120
+        if (passed && here != null && bus!!.pos.metersTo(here) < 150 && distance!! > 100) return null // едет в этом самом автобусе
+        if (passed || now > due + MISSED_AFTER) return TripState(leg, if (waiting) Phase.Wait else Phase.Walk, secondsLeft = untilBus, alert = once("missed$leg", Alert.Missed))
         if (waiting) {
             val alert = if (untilBus in 0..120) once("soon$leg", Alert.BusSoon) else null
             return TripState(leg, Phase.Wait, secondsLeft = untilBus, alert = alert)
@@ -103,7 +110,7 @@ class TripEngine(val journey: Journey) {
             if (off && "off$leg" in told) return null
             return TripState(leg, Phase.Ride, 0, alert = once("off$leg", Alert.GetOff))
         }
-        return TripState(leg, Phase.Ride, left, (s.end - now).coerceAtLeast(0),
+        return TripState(leg, Phase.Ride, left, (s.end + (live[s.run]?.delay ?: 0) - now).coerceAtLeast(0),
             alert = if (left == 1) once("ready$leg", Alert.GetReady) else null)
     }
 

@@ -32,6 +32,11 @@ class AppModel(
     private val store = SavedStore(files)
     private val data = TransitData(files, Download(platform.http))
     private val addresses = AddressSearch(platform.http)
+    private val feed = LiveFeed(Download(platform.http), platform::unbrotli)
+    /** Откуда берутся живые данные; в проверках подменяется. */
+    internal var vehicles: suspend (Set<Int>) -> List<Vehicle> = feed::vehicles
+    private var visible = true
+    private var liveJob: Job? = null
     /** Поиск маршрутов хранит рабочие таблицы, поэтому считает строго по одному. */
     private val work = background.limitedParallelism(1)
 
@@ -56,7 +61,11 @@ class AppModel(
         if (platform.hasLocation) followLocation()
         scope.launch { while (isActive) { tick(); delay(TICK) } }
         scope.launch { loadData() }
+        liveJob = scope.launch { while (isActive) { refreshLive(); delay(LIVE_EVERY) } }
     }
+
+    /** Окно открыли или свернули: живые данные качаем, только когда их кто-то видит или идёт поездка. */
+    fun setVisible(on: Boolean) { visible = on; if (on) scope.launch { refreshLive() } }
 
     // ---------- Время и место
 
@@ -267,6 +276,40 @@ class AppModel(
 
     fun finishWelcome() { save { it.copy(welcomed = true) }; _state.update { it.copy(screen = Screen.Home) }; quickTime = -1; refreshQuick() }
 
+    // ---------- Живые автобусы
+
+    private var liveBusy = false
+
+    internal suspend fun refreshLive() {
+        val s = _state.value
+        val journeys = when {
+            s.trip != null && engine != null -> listOf(s.trip.journey)
+            s.screen == Screen.Route && visible -> s.route?.options.orEmpty()
+            else -> emptyList()
+        }
+        if (journeys.isEmpty()) { if (s.live.isNotEmpty()) { _state.update { it.copy(live = emptyMap()) } }; feed.forget(); return }
+        // Живые данные есть только о рейсах, которые идут сейчас или скоро выйдут
+        val rides = journeys.flatMap { j -> j.rides.map { j to it } }.filter { (j, r) -> until(j, r.run.start, s) < 1200 && until(j, r.end, s) > -5400 }
+        if (rides.isEmpty() || liveBusy) return
+        liveBusy = true
+        try {
+            val found = withContext(work) { quietly { vehicles(rides.map { it.second.run.line }.toSet()) } }
+            _state.update { st ->
+                val live = HashMap<RunId, LiveRide>()
+                for ((j, r) in rides) {
+                    val now = st.now + (Days.toEpoch(st.date) - Days.toEpoch(j.date)) * DAY
+                    // Нет сети — держим прежнюю точку, пока она не устарела
+                    st.live[r.run]?.takeIf { now - it.at < LIVE_TRUST }?.let { live[r.run] = it }
+                    found?.filter { it.line == r.run.line && it.start + (Days.toEpoch(it.date) - Days.toEpoch(j.date)) * DAY == r.run.start }
+                        ?.mapNotNull { v -> liveRide(r, v, v.recorded + (Days.toEpoch(v.recordedDate) - Days.toEpoch(j.date)) * DAY, now) }
+                        ?.maxByOrNull { it.at }?.let { live[r.run] = it }
+                }
+                st.copy(live = live)
+            }
+            advanceTrip(null)
+        } finally { liveBusy = false }
+    }
+
     // ---------- Маршрут
 
     fun openRoute(to: Place) {
@@ -294,6 +337,7 @@ class AppModel(
                 val at = all.indexOfFirst { it.key == current }.takeIf { keep && it >= 0 } ?: Planner.best(all)
                 st.copy(route = old.copy(loading = false, options = all, index = at))
             }
+            refreshLive()
             refine()
         }
     }
@@ -356,7 +400,7 @@ class AppModel(
     private fun dropLateOptions() {
         val s = _state.value; val r = s.route ?: return
         if (s.screen != Screen.Route || r.loading || r.time != When.Now) return
-        fun late(j: Journey) = !j.walkOnly && until(j, j.leave, s) < -LATE
+        fun late(j: Journey) = !j.walkOnly && until(j, j.leave(s.live), s) < -LATE
         if (r.options.none(::late)) return
         val losing = r.journey?.let(::late) == true
         val left = r.options.filterNot(::late)
@@ -381,7 +425,7 @@ class AppModel(
         val e = engine ?: return
         val s = _state.value; val t = s.trip ?: return
         val now = s.now + (Days.toEpoch(s.date) - Days.toEpoch(t.journey.date)) * DAY
-        val next = e.update(now, here)
+        val next = e.update(now, here, s.live)
         val view = t.copy(state = next, missed = (t.missed && next.phase != Phase.Ride) || next.alert == Alert.Missed)
         _state.update { it.copy(trip = view) }
         when (next.alert) {
@@ -391,7 +435,7 @@ class AppModel(
             null -> {}
         }
         if (next.phase == Phase.Arrived) { engine = null; platform.endTrip() }
-        else scope.launch { platform.showTrip(notices.of(view, now, next.alert != null)) }
+        else scope.launch { platform.showTrip(notices.of(view, now, next.alert != null, s.live)) }
     }
 
     /** Ушёл автобус или передумал: новые варианты отсюда. */
@@ -437,6 +481,7 @@ class AppModel(
         private const val NIGHT_ENDS = 4 * 3600
         private const val LATE = 45
         private const val TICK = 5_000L
+        private const val LIVE_EVERY = 30_000L
         val DEFAULT = LatLon(31.894, 34.811)
 
         /** Секунд до времени [time] в дне поездки. */

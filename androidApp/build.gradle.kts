@@ -12,7 +12,7 @@ android {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.1"
+        versionName = "0.2"
         // Эмулятору на GitHub нужна своя сборка, телефонам — только их процессоры
         ndk { abiFilters += if (System.getenv("HOMEBUS_EMULATOR") != null) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
     }

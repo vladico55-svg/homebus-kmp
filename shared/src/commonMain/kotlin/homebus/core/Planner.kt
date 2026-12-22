@@ -109,7 +109,8 @@ class Planner(private val tt: Timetable, val rules: WalkingRules = WalkingRules(
         val p = tt.patterns[leg.pattern]; val r = tt.routes[p.route]
         val stops = (leg.board..leg.alight).map { stop(p.stops[it], p.time(leg.trip, it)) }
         val mode = when (r.type) { Timetable.RAIL -> Mode.Train; Timetable.TRAM -> Mode.Tram; else -> Mode.Bus }
-        return Leg.Ride(mode, r.shortName, tt.stopName[p.stops.last()], stops, stops.map { it.pos })
+        return Leg.Ride(mode, r.shortName, tt.stopName[p.stops.last()], stops, stops.map { it.pos },
+            RunId(r.id, p.time(leg.trip, 0)), (0 until leg.board).map { stop(p.stops[it], p.time(leg.trip, it)) })
             .also { shapeIds[it.board to it.number] = p.shapes[leg.trip] }
     }
 

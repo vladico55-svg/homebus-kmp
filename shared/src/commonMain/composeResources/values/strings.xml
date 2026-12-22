@@ -117,6 +117,19 @@
     <string name="allow">Разрешить</string>
     <string name="progress_label">Шаг %1$d из %2$d</string>
     <string name="attribution">© OpenStreetMap, Protomaps</string>
+    <string name="live_on_time">Вовремя</string>
+    <string name="live_waiting">Ещё не выехал с начальной остановки</string>
+    <string name="live_waiting_short">На старте</string>
+    <string name="live_late">Опаздывает на %1$d мин</string>
+    <string name="live_late_short">+%1$d мин</string>
+    <string name="live_early">Раньше расписания на %1$d мин</string>
+    <string name="live_early_short">−%1$d мин</string>
+    <string name="live_away">До тебя %1$s</string>
+    <string name="live_arriving">Подъезжает к твоей остановке</string>
+    <string name="live_fresh">Место получено только что</string>
+    <string name="live_age">Место получено %1$d мин назад</string>
+    <string name="live_none">По расписанию</string>
+    <string name="transfer_risk">Рейс опаздывает: на пересадку можешь не успеть</string>
     <!-- Формы числа: 1 остановка, 3 остановки, 5 остановок. Выбирает Count.kt: язык программы не зависит от языка телефона -->
     <string name="stops_one">%1$d остановка</string>
     <string name="stops_few">%1$d остановки</string>
