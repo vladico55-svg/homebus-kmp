@@ -63,7 +63,7 @@ find('Где твой дом'); shot('дом')
 tap('Я сейчас дома')
 find('Где работа'); shot('работа')
 tap('Найти адрес'); time.sleep(2)
-adb('shell', 'input', 'text', 'Holon'); time.sleep(3); shot('поиск-клавиатура')
+adb('shell', 'input', 'text', 'Holon'); time.sleep(3); shot('поиск-клавиатура'); find('Холон', 10)  # буквы не путаются, город найден
 tap('Стереть')
 tap('Указать на карте'); time.sleep(4); shot('точка-на-карте')
 tap('Закрыть'); tap('Закрыть'); tap('Пропустить')

@@ -23,6 +23,8 @@ sealed interface Quick {
 
 data class SearchState(
     val query: String = "",
+    /** Растёт, когда текст поменяла программа (стереть, голос), а не пальцы человека. */
+    val edited: Int = 0,
     val purpose: Purpose = Purpose.Go,
     val results: List<Place> = emptyList(),
     val online: Loading = Loading.Idle,

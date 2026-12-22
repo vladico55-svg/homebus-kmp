@@ -12,8 +12,8 @@
     <string name="tile_leave_now">выход\nсейчас</string>
     <string name="tile_leave_in">выход\nчерез %1$s</string>
     <string name="tile_leave_at">выход\nв %1$s</string>
-    <string name="minutes_short">%1$d мин</string>
-    <string name="hours_minutes">%1$d ч %2$d мин</string>
+    <string name="minutes_short">%1$d\u00A0мин</string>
+    <string name="hours_minutes">%1$d\u00A0ч %2$d\u00A0мин</string>
     <string name="min">мин</string>
     <string name="search">Поиск</string>
     <string name="where_am_i">Где я</string>

@@ -175,8 +175,8 @@ class AppModel(
         _state.update { it.copy(screen = Screen.Search, search = SearchState(purpose = purpose, origin = it.search.origin.takeIf { purpose == Purpose.Go }, time = When.Now)) }
     }
 
-    fun type(text: String) {
-        _state.update { it.copy(search = it.search.copy(query = text, online = Loading.Idle)) }
+    fun type(text: String, byHand: Boolean = false) {
+        _state.update { it.copy(search = it.search.copy(query = text, online = Loading.Idle, edited = it.search.edited + if (byHand) 0 else 1)) }
         searchJob?.cancel()
         if (text.isBlank()) { _state.update { it.copy(search = it.search.copy(results = emptyList())) }; return }
         searchJob = scope.launch {
@@ -223,7 +223,7 @@ class AppModel(
             Purpose.SetHome -> { save { it.copy(home = p) }; afterAddress() }
             Purpose.SetWork -> { save { it.copy(work = p) }; afterAddress() }
             Purpose.SetOrigin -> _state.update {
-                it.copy(screen = Screen.Search, search = it.search.copy(purpose = Purpose.Go, origin = p, query = "", results = emptyList()))
+                it.copy(screen = Screen.Search, search = it.search.copy(purpose = Purpose.Go, origin = p, query = "", edited = it.search.edited + 1, results = emptyList()))
             }
         }
     }
@@ -235,8 +235,8 @@ class AppModel(
     }
 
     fun toggleFavorite(p: Place) { platform.buzz(Buzz.Tap); save { it.toggleFavorite(p) } }
-    fun chooseOrigin() = _state.update { it.copy(search = it.search.copy(purpose = Purpose.SetOrigin, query = "", results = emptyList())) }
-    fun originHere() = _state.update { it.copy(search = it.search.copy(purpose = Purpose.Go, origin = null, query = "", results = emptyList())) }
+    fun chooseOrigin() = _state.update { it.copy(search = it.search.copy(purpose = Purpose.SetOrigin, query = "", edited = it.search.edited + 1, results = emptyList())) }
+    fun originHere() = _state.update { it.copy(search = it.search.copy(purpose = Purpose.Go, origin = null, query = "", edited = it.search.edited + 1, results = emptyList())) }
     fun editTime(open: Boolean) = _state.update { it.copy(search = it.search.copy(editingTime = open)) }
     fun setTime(w: When) = _state.update { it.copy(search = it.search.copy(time = w, editingTime = false)) }
 

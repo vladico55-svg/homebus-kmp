@@ -122,7 +122,7 @@ fun Tile(icon: DrawableResource, title: String, answer: String, colors: Pair2, m
         Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Icon(icon, colors.on, 36.dp)
         FitLabel(title, App.type.button, color = colors.on, align = TextAlign.Center)
-        Label(answer, App.type.small, color = colors.on, align = TextAlign.Center)
+        FitLabel(answer, App.type.small, color = colors.on, align = TextAlign.Center)
     }
 
 fun Mode.icon() = when (this) { Mode.Bus -> Res.drawable.ic_bus; Mode.Train -> Res.drawable.ic_train; Mode.Tram -> Res.drawable.ic_tram }

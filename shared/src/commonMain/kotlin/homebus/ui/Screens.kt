@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import homebus.core.*
 import homebus.data.Place
 import homebus.data.PlaceKind
@@ -232,7 +233,10 @@ private fun BoxScope.SearchScreen(s: AppState, m: AppModel?) {
     BottomSheet(Modifier.align(Alignment.BottomCenter).statusBarsPadding().padding(top = 72.dp)) {
         if (q.editingTime) { TimePicker(q.time, s.now, m); return@BottomSheet }
         val list = rememberLazyListState()
-        LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) focus.clearFocus() }
+        val dragged by list.interactionSource.collectIsDraggedAsState()
+        LaunchedEffect(dragged) { if (dragged) focus.clearFocus() }
+        // Новые подсказки — смотрим с начала списка
+        LaunchedEffect(q.results, q.purpose) { if (!dragged) list.requestScrollToItem(0) }
         LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().fadingEdges(), list, contentPadding = PaddingValues(top = 16.dp, bottom = 8.dp)) {
             if (q.query.isBlank()) startRows(s.saved, q, m) else resultRows(s.saved, q, m)
         }
@@ -313,8 +317,8 @@ private fun SearchField(q: SearchState, focus: FocusRequester, m: AppModel?) {
             if (q.query.isEmpty()) Label(hint, App.type.body, color = c.sub)
             // Поле хранит текст само, чтобы буквы не терялись при быстром наборе
             var text by remember { mutableStateOf(q.query) }
-            LaunchedEffect(q.query) { if (q.query != text) text = q.query }
-            BasicTextField(text, { text = it; m?.type(it) }, Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = hint },
+            LaunchedEffect(q.edited) { text = q.query }
+            BasicTextField(text, { text = it; m?.type(it, byHand = true) }, Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = hint },
                 textStyle = App.type.body.copy(color = c.ink), singleLine = true, cursorBrush = SolidColor(c.action.bg),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { m?.findAddress() }))
         }
