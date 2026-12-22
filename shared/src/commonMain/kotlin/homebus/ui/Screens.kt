@@ -103,7 +103,7 @@ private fun scene(s: AppState, m: AppModel?): MapScene {
             base.copy(
                 frame = Frame.Fit(focus, leg?.let { gentleTurn(it.line.first(), it.line.last()) } ?: 0.0, "route${j.key}${r.leg}${focus.size}${coming?.at ?: ""}"),
                 lines = j.legs.mapIndexed { i, l -> MapLine(l.line, color(l), c.mapHalo, r.leg != null && r.leg != i) },
-                marks = marks(j), buses = buses, left = panelWidth() + 28.dp, top = 72.dp, right = 28.dp, bottom = if (leg == null) 170.dp else 330.dp,
+                marks = marks(j), buses = buses, left = panelWidth() + 28.dp, top = 72.dp, right = 28.dp, bottom = if (leg == null) 170.dp else (if ((leg as? Leg.Ride)?.let { it.run in s.live } == true) 410.dp else 340.dp) * LocalDensity.current.fontScale.coerceIn(1f, 1.4f),
             )
         }
         s.screen == Screen.Trip && t != null -> {
